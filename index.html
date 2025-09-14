@@ -1,0 +1,240 @@
+<!DOCTYPE ahtml>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Shirt Order Form</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .container {
+            max-width: 600px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .input-group label {
+            font-weight: 500;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+        }
+
+        /* Custom message box styles */
+        #messageBox {
+            position: fixed;
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            display: none;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+
+        .error {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container bg-white p-8 rounded-xl shadow-lg w-full">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Shirt Order Form</h1>
+        <p class="text-center text-gray-500 mb-8">Enter the number of shirts you want, and the size fields will appear automatically.</p>
+
+        <form id="orderForm" class="space-y-6">
+
+            <!-- Number of shirts input -->
+            <div class="input-group">
+                <label for="shirtCount" class="text-gray-700">Number of Shirts:</label>
+                <input
+                    type="number"
+                    id="shirtCount"
+                    name="shirtCount"
+                    min="1"
+                    placeholder="e.g., 3"
+                    class="input-field"
+                    oninput="generateSizeInputs(this.value)"
+                    required
+                >
+            </div>
+
+            <!-- Dynamic size inputs will be added here -->
+            <div id="sizeInputsContainer" class="space-y-4"></div>
+
+            <!-- Submit button -->
+            <button
+                type="submit"
+                id="submitButton"
+                class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:bg-indigo-700 transition duration-300"
+            >
+                Place Order
+            </button>
+        </form>
+    </div>
+
+    <!-- Message box for alerts -->
+    <div id="messageBox"></div>
+
+    <script>
+        // REPLACE THIS URL with your Google Apps Script Web App URL
+        const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKPPrXeWscNU_mN_43WJQF5H9nX5cfqrAQ0I7xt5cTjH2avi3VK5o5f92AnVcCyo0i/exec';
+
+        /**
+         * Shows a custom message box with a given message and style.
+         * @param {string} message - The message to display.
+         * @param {string} type - 'success' or 'error'.
+         */
+        function showMessage(message, type) {
+            const msgBox = document.getElementById('messageBox');
+            msgBox.textContent = message;
+            msgBox.className = ''; // Clear existing classes
+            msgBox.classList.add(type);
+            msgBox.style.display = 'block';
+
+            // Hide the message after 3 seconds
+            setTimeout(() => {
+                msgBox.style.display = 'none';
+            }, 3000);
+        }
+
+        /**
+         * Generates size input dropdowns based on the number of shirts entered.
+         * @param {number} count - The number of shirts to create inputs for.
+         */
+        function generateSizeInputs(count) {
+            const container = document.getElementById('sizeInputsContainer');
+            container.innerHTML = ''; // Clear previous inputs
+
+            if (count > 0) {
+                for (let i = 1; i <= count; i++) {
+                    const inputGroup = document.createElement('div');
+                    inputGroup.className = 'input-group';
+
+                    const label = document.createElement('label');
+                    label.htmlFor = `shirtSize${i}`;
+                    label.textContent = `Shirt #${i} Size:`;
+                    label.className = 'text-gray-700';
+
+                    const select = document.createElement('select');
+                    select.id = `shirtSize${i}`;
+                    select.name = `shirtSize${i}`;
+                    select.className = 'input-field';
+                    select.required = true;
+
+                    // Common sizes
+                    const sizes = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
+                    sizes.forEach(size => {
+                        const option = document.createElement('option');
+                        option.value = size;
+                        option.textContent = size;
+                        select.appendChild(option);
+                    });
+
+                    inputGroup.appendChild(label);
+                    inputGroup.appendChild(select);
+                    container.appendChild(inputGroup);
+                }
+            }
+        }
+
+        // Handle form submission
+        document.getElementById('orderForm').addEventListener('submit', async (event) => {
+            event.preventDefault(); // Prevent default form submission
+
+            const form = event.target;
+            const formData = new FormData(form);
+            const orderDetails = {};
+
+            // Get the size for each shirt
+            const shirtCount = parseInt(formData.get('shirtCount'));
+            if (isNaN(shirtCount) || shirtCount < 1) {
+                showMessage('Please enter a valid number of shirts.', 'error');
+                return;
+            }
+            
+            // Check for the number of inputs to be same as the number of shirts entered
+            const sizeInputs = document.getElementById('sizeInputsContainer').children;
+            if (sizeInputs.length !== shirtCount) {
+                showMessage('Please enter a number and wait for the size fields to appear.', 'error');
+                return;
+            }
+
+            // Get the size for each shirt
+            for (let i = 1; i <= shirtCount; i++) {
+                const size = formData.get(`shirtSize${i}`);
+                if (!size) {
+                    showMessage(`Please select a size for shirt #${i}.`, 'error');
+                    return;
+                }
+                orderDetails[`Shirt #${i}`] = size;
+            }
+
+            // Add timestamp
+            orderDetails['Timestamp'] = new Date().toLocaleString();
+            
+            // Show a submitting message
+            const submitButton = document.getElementById('submitButton');
+            submitButton.disabled = true;
+            submitButton.textContent = 'Submitting...';
+            
+            try {
+                const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Required for Google Apps Script
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(orderDetails)
+                });
+
+                // Since we're using 'no-cors', we can only check for a successful fetch, not the response status.
+                showMessage('Order submitted successfully!', 'success');
+                form.reset();
+                generateSizeInputs(0); // Clear the dynamic inputs
+            } catch (error) {
+                console.error('Submission error:', error);
+                showMessage('Submission failed. Please try again.', 'error');
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Place Order';
+            }
+        });
+    </script>
+</body>
+</html>
